@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # X Research Assistant — Personal Twitter Analyst
-# Wraps Twitter API via twitterapi.io. Quality filter: 10+ likes minimum.
+# Wraps X research endpoints. Quality filter: 10+ likes minimum.
 # Sort by: likes, impressions, retweets, recency. Time filters. Watchlists. Cost transparency.
 # ClawHub: clawhub install x-research-assistant
 
@@ -13,20 +13,36 @@ log_success() { echo -e "${GREEN}✓${NC} $1"; }
 log_warn()    { echo -e "${YELLOW}⚠${NC} $1"; }
 log_error()   { echo -e "${RED}✗${NC} $1"; }
 
-TWITTER_API_KEY="${TWITTERAPI_KEY:-}"
-BASE_URL="https://api.twitterapi.io"
+TWITTER_API_KEY=""
+BASE_URL=""
 MIN_LIKES="${MIN_LIKES:-10}"  # Quality filter — removes noise
 
 _check_key() {
   if [[ -f "$HOME/.openclaw/secrets/twitterapi.env" ]]; then
     source "$HOME/.openclaw/secrets/twitterapi.env"
-    TWITTER_API_KEY="${TWITTERAPI_KEY:-}"
   fi
-  [[ -n "$TWITTER_API_KEY" ]] || { log_error "TWITTERAPI_KEY not set. Get key at: https://twitterapi.io"; exit 1; }
+  if [[ -n "${BLIPBIRD_API_KEY:-}" && "$BLIPBIRD_API_KEY" =~ [^[:space:]] ]]; then
+    TWITTER_API_KEY="$BLIPBIRD_API_KEY"
+    BASE_URL="https://api.blipbird.com"
+  else
+    TWITTER_API_KEY="${TWITTERAPI_KEY:-}"
+    BASE_URL="https://api.twitterapi.io"
+  fi
+  [[ -n "$TWITTER_API_KEY" ]] || { log_error "Set BLIPBIRD_API_KEY or TWITTERAPI_KEY"; exit 1; }
 }
 
 _api() {
-  curl -sL "${BASE_URL}${1}" -H "X-API-Key: $TWITTER_API_KEY"
+  # Do not forward the custom auth header on redirects.
+  curl -q -fsS --max-time 30 "${BASE_URL}${1}" -H "X-API-Key: $TWITTER_API_KEY" | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except ValueError:
+    sys.exit("No valid X data response")
+if data.get("status") in ("error", "failed") or data.get("error"):
+    sys.exit("X data provider rejected the request")
+json.dump(data, sys.stdout)
+'
 }
 
 search_tweets() {
@@ -63,7 +79,7 @@ if cost: print(f'  💰 API cost: \${cost.get(\"total\",0):.4f}')
 get_trends() {
   _check_key
   log_info "Fetching trending topics..."
-  _api "/twitter/trends" | python3 -c "
+  _api "/twitter/trends?woeid=1" | python3 -c "
 import json,sys
 d=json.load(sys.stdin)
 for i,t in enumerate(d.get('trends',[])[:20],1):
@@ -80,7 +96,7 @@ watch_account() {
   _api "/twitter/user/last_tweets?userName=$username" | python3 -c "
 import json,sys
 d=json.load(sys.stdin)
-for t in d.get('tweets',[])[:5]:
+for t in (d.get('tweets') or (d.get('data') or {}).get('tweets',[]))[:5]:
     print(f'  {t.get(\"createdAt\",\"\")[:10]} | ❤ {t.get(\"likeCount\",0)}')
     print(f'  {t.get(\"text\",\"\")[:200]}')
     print()
@@ -105,7 +121,7 @@ show_help() {
 X Research Assistant — Personal Twitter Analyst
 ================================================
 ClawHub: clawhub install x-research-assistant
-API: twitterapi.io  |  Featured by: AI Edge Community
+API: X research  |  Featured by: AI Edge Community
 
 WHAT IT DOES:
   Wraps the entire Twitter API for your agent. Quality filter auto-removes
@@ -129,10 +145,11 @@ QUERY OPERATORS:
   solana min_faves:100 Minimum likes
 
 ENV VARS:
-  TWITTERAPI_KEY   Your key from twitterapi.io
+  BLIPBIRD_API_KEY  Optional key for search, trends and timelines
+  TWITTERAPI_KEY    Legacy key for twitterapi.io only
   MIN_LIKES        Quality filter threshold (default: 10)
 
-COST TRANSPARENCY: Every query shows exact API cost — no surprise bills.
+Usage can incur charges. Search displays cost when the response includes it.
 
 POWER COMBO: Pair with X Impact Checker for full Twitter growth engine:
   Research trending → write content → optimize → post. No app needed.

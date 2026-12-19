@@ -1,7 +1,7 @@
 ---
 name: x-research
 description: >
-  Twitter research assistant with quality filtering via twitterapi.io. Use when
+  Twitter research assistant with quality filtering. Use when
   asked to "search Twitter", "research on X", "trending topics", "what's Twitter
   saying about", "monitor account", or "research brief on". Auto-filters noise
   (10+ likes minimum). Do NOT use for posting tweets or optimizing tweet content
@@ -17,7 +17,7 @@ Wraps the Twitter API for structured research. Quality filter auto-removes
 low-engagement noise (minimum 10 likes by default). Search, trends, account
 monitoring, research briefs — all without opening the app.
 
-**Cost transparency**: every query shows exact API cost.
+Requests may incur charges. Search prints the cost only when supplied by the provider.
 
 ## Commands
 
@@ -49,9 +49,15 @@ bash x-research.sh search "claude code skills" Top last_day
 
 ## ENV Vars
 
+TwitterAPI.io has discontinued service. Set `BLIPBIRD_API_KEY` in the environment
+or in the existing `~/.openclaw/secrets/twitterapi.env` file to use Blipbird.
+A nonblank key selects that host for all three reads. The legacy key is never
+forwarded. A brief runs two searches.
+
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `TWITTERAPI_KEY` | — | API key from twitterapi.io |
+| `BLIPBIRD_API_KEY` | — | Optional Blipbird credential |
+| `TWITTERAPI_KEY` | — | Legacy TwitterAPI.io credential |
 | `MIN_LIKES` | `10` | Quality filter threshold |
 
 ## Power Combo
